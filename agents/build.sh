@@ -183,7 +183,7 @@ handoff_note() {
 personalise() {
     sed -e "s#linsalrob/agent-handoffs#${AGENT_HANDOFF_REPO:-linsalrob/agent-handoffs}#g" \
         -e "s#--repo linsalrob/#--repo ${AGENT_GH_OWNER}/#g" \
-        -e "s#repos/linsalrob/#repos/${AGENT_GH_OWNER}/#g" \
+        -e "s#repos/linsalrob/<repository>/#repos/${AGENT_GH_OWNER}/<repository>/#g" \
         "$1"
 }
 
@@ -352,14 +352,14 @@ for rule_file in "$tmp/agy-rules"/"${AGENT_RULE_PREFIX}"-*.md; do
     install_file "$rule_file" ~/.gemini/config/rules/"$(basename "$rule_file")"
 done
 
-agy_rules_prefix="$HOME/.gemini/config/rules/${AGENT_RULE_PREFIX}-"
+agy_rules_dir="$HOME/.gemini/config/rules/"
 while IFS= read -r installed_path; do
     [ -n "$installed_path" ] || continue
     base=$(basename "$installed_path")
     if [ ! -f "$tmp/agy-rules/$base" ]; then
         remove_file "$installed_path"
     fi
-done < <(awk -F'\t' -v p="$agy_rules_prefix" 'index($2, p) == 1 { print $2 }' "$manifest")
+done < <(awk -F'\t' -v p="$agy_rules_dir" 'index($2, p) == 1 { print $2 }' "$manifest")
 
 # --- Skills ---
 

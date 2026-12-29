@@ -59,7 +59,11 @@ local/untracked derived summaries or figures are needed — evidence bundles liv
 in the private repository configured via `$AGENT_HANDOFF_REPO` (for example
 `<owner>/agent-handoffs`), cloned locally to
 `${AGENT_HANDOFF_DIR:-$HOME/.cache/agent-handoffs}` (or
-`CHATGPT_HANDOFF_DIR` / `CLAUDE_HANDOFF_DIR` when set by those skills).
+`CHATGPT_HANDOFF_DIR` / `CLAUDE_HANDOFF_DIR` when set by those skills). Before
+reusing an existing cached checkout, verify `git -C "$HANDOFF_DIR" remote
+get-url origin` matches the target handoff repository; on mismatch (e.g. after
+changing `AGENT_HANDOFF_REPO`), use a separate checkout so evidence is never
+pushed to the wrong repository.
 
 `project_slug: auto` means the agent should infer a stable project slug using
 this priority:

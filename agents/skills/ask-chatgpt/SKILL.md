@@ -141,11 +141,22 @@ Preferred local checkout:
 
     ${CHATGPT_HANDOFF_DIR:-$HOME/.cache/agent-handoffs}
 
-If the checkout exists:
+If the checkout exists, first verify that its `origin` remote matches
+`linsalrob/agent-handoffs` before reusing it:
 
-    git -C "$HANDOFF_DIR" pull --ff-only
+    git -C "$HANDOFF_DIR" remote get-url origin
 
-If it does not exist:
+- If `origin` matches `linsalrob/agent-handoffs`, update it with:
+
+      git -C "$HANDOFF_DIR" pull --ff-only
+
+- If `origin` points to a different repository (for example, after
+  `AGENT_HANDOFF_REPO` was changed), **do not reuse or push to `$HANDOFF_DIR`**
+  — doing so would expose evidence to the wrong repository and collaborators.
+  Use a separate checkout path (such as a repo-scoped cache directory or a
+  fresh temporary checkout) instead.
+
+If the checkout does not exist:
 
     gh repo clone linsalrob/agent-handoffs "$HANDOFF_DIR"
 

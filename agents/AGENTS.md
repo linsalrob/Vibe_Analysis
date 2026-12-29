@@ -176,8 +176,13 @@ the `sbatch`/`salloc` stage:
 #SBATCH --gres=gpu:3
 #SBATCH --ntasks=6
 #SBATCH --ntasks-per-node=3
-#SBATCH --account=${PAWSEY_PROJECT}-gpu
+#SBATCH --account=<PAWSEY_PROJECT>-gpu
 ```
+
+Slurm reads `#SBATCH` directives literally and does **not** expand shell
+variables such as `${PAWSEY_PROJECT}` inside them: either substitute the
+literal GPU account in `#SBATCH --account=...` or pass
+`--account="${PAWSEY_PROJECT}-gpu"` on the `sbatch` command line.
 
 The allocation-stage task count describes GPU packs; configure the real task
 layout, GPUs and cores per task, and GPU binding in `srun`. Omitting the task
