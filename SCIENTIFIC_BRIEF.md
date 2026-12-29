@@ -82,9 +82,9 @@ The project directory contains or links to the following resources:
 
 ```text
 inputs/phage.fasta
-inputs/work/MGI/
-inputs/ONT_MinION/
-inputs/ONT_PromethION/
+inputs/MGI/no_human/
+inputs/ONT_MinION/no_human/
+inputs/ONT_PromethION/no_human/
 inputs/Metadata/
 ```
 
@@ -99,7 +99,7 @@ Expected meanings:
 Existing mapping outputs may include:
 
 ```text
-inputs/vijiphage_mapping_summary.tsv
+inputs/phage_mapping_summary.tsv
 results/bam/
 results/coverage/
 results/stats/
@@ -197,7 +197,7 @@ Localised mapping to one conserved phage gene must not be treated as evidence fo
 ## Deliverables
 
 ```text
-results/sample_qc/vijiphage_sample_evidence.tsv
+results/sample_qc/phage_sample_evidence.tsv
 results/sample_qc/coverage_plots/
 results/sample_qc/high_confidence_samples.tsv
 ```
@@ -371,7 +371,7 @@ Patient identifiers must be handled consistently and all longitudinal analyses m
 ## Deliverables
 
 ```text
-results/atlas/vijiphage_genome_alignment.fasta
+results/atlas/phage_genome_alignment.fasta
 results/atlas/pairwise_genome_similarity.tsv
 results/atlas/variant_matrix.tsv
 results/atlas/proteins.faa
@@ -395,7 +395,7 @@ Generate publication-quality figures for:
 7. recombination or mosaic-block summary;
 8. platform and assembly-quality diagnostics.
 
-All figures must be reproducible from scripts or notebooks and exported as both high-resolution PNG and vector SVG/PDF where practical.
+All figures must be reproducible from scripts or notebooks, use **Seaborn on top of Matplotlib** by default for Python visualisations, and be exported as both high-resolution PNG and vector SVG/PDF where practical alongside their supporting tables.
 
 ---
 
@@ -478,7 +478,7 @@ This allows the search to recognise multiple phage lineages and prevents a singl
 ```text
 results/embeddings/protein_embeddings/
 results/embeddings/genome_embeddings.tsv
-results/embeddings/vijiphage_embedding_index/
+results/embeddings/phage_embedding_index/
 results/embeddings/embedding_metadata.tsv
 results/embeddings/embedding_visualisations/
 ```
@@ -730,28 +730,31 @@ All components of the integrated score must remain separately visible.
 
 # Scientific validity requirements
 
-## Reproducibility
+## Reproducibility and artifact provenance
 
 - Every result must be generated from version-controlled code.
-- Record software versions, model versions, database versions, and parameters.
+- Record generator Git commit, input and output content hashes, software versions, model versions, database versions, parameters, random seeds, scheduler job IDs (when run on HPC), and UTC generation time.
 - Preserve input manifests.
 - Use deterministic seeds where applicable.
 - Separate raw data, intermediate data, results, and reports.
 - Do not modify source data.
-- Cache expensive protein embeddings with checksums and metadata.
+- On input, code, or configuration changes, invalidate dependent outputs and regenerate/revalidate them before reuse.
+- Cache expensive protein embeddings with sequence content hashes and metadata.
 - Make interrupted analyses resumable.
 
-## Traceability
+## Sequence identity and traceability
 
-Every genome, protein, embedding, and candidate must be traceable back to:
+- Identify biological sequences by a documented, normalised content hash (uppercase, whitespace removed, alignment gaps rejected, ambiguity codes preserved) rather than by FASTA header or gene name; treat original IDs as metadata only.
+- Run standalone downloaded FASTA inputs through `hashfasta` before analysis (keeping the original beside the hashed file and recording the `hashfasta` version); do **not** hash a FASTA alone when it is paired with a GFF/GTF or other identifier-joined file unless every linked file is remapped together.
+- Every genome, protein, embedding, and candidate must be traceable back to:
 
 - source sample or database;
-- source contig;
+- source contig and sequence content hash;
 - coordinates;
 - gene-calling version;
-- protein sequence;
+- protein sequence and content hash;
 - embedding model;
-- analysis version.
+- analysis version and generator commit.
 
 ## Uncertainty
 
@@ -782,66 +785,42 @@ Validation must include independent evidence such as protein homology, synteny, 
 
 ```text
 .
-├── SCIENTIFIC_BRIEF.md
 ├── AGENTS.md
+├── CLAUDE.md
+├── SCIENTIFIC_BRIEF.md
+├── ANALYSIS_PLAN.md
+├── PROJECT.md
+├── STATUS.md
+├── DECISIONS.md
+├── AGENT_HANDOFF.md
 ├── README.md
-├── pyproject.toml
-├── config/
-│   ├── default.yaml
-│   └── cluster.yaml
-├── data/
-│   ├── manifests/
-│   ├── references/
-│   └── external/
-├── docs/
-│   ├── methods.md
-│   ├── decisions.md
-│   └── data_dictionary.md
+├── inputs/                 # read-only source data, references, and metadata
+├── work/                   # caches, logs, and regenerable intermediates
+├── scripts/                # reproducible analysis and plotting scripts
 ├── notebooks/
 │   ├── 01_mapping_qc.ipynb
 │   ├── 02_population_atlas.ipynb
 │   ├── 03_embeddings.ipynb
 │   └── 04_benchmark.ipynb
-├── src/
-│   └── vijiphage_atlas/
-│       ├── io.py
-│       ├── manifests.py
-│       ├── mapping.py
-│       ├── coverage.py
-│       ├── recruitment.py
-│       ├── assembly.py
-│       ├── variants.py
-│       ├── annotation.py
-│       ├── pangenome.py
-│       ├── longitudinal.py
-│       ├── embeddings.py
-│       ├── retrieval.py
-│       ├── benchmark.py
-│       ├── plotting.py
-│       └── cli.py
-├── workflows/
-│   ├── mapping/
-│   ├── assembly/
-│   ├── annotation/
-│   ├── embeddings/
-│   └── benchmark/
-├── scripts/
-├── tests/
 ├── results/
 │   ├── sample_qc/
 │   ├── genomes/
 │   ├── atlas/
 │   ├── embeddings/
 │   ├── benchmark/
-│   └── external_search/
+│   ├── external_search/
+│   ├── tables/
+│   └── figures/
 └── reports/
+    ├── scientific_report.md
+    └── PHAGE_POPULATION_ATLAS.md
 ```
 
 This is a suggested structure, not a requirement. Avoid unnecessary restructuring if an existing repository already has a clear organisation.
 
 ---
 
-# Implementation priorities for Codex
+# Implementation priorities for the coding agent
 
 ## Priority 1: inspect and document the current state
 

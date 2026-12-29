@@ -1,0 +1,20 @@
+{
+  "allowNonWorkspaceAccess": true,
+  "permissions": {
+    "allow": [
+      "command(gh)",
+      "command(cat)",
+      "command(python3)"
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "~/.gemini/antigravity-cli/statusline_long.sh",
+    "enabled": true
+  },
+  "toolPermission": "request-review",
+  "trustedWorkspaces": [
+    "/path/to/your/Vibe_Analysis",
+    "/path/to/your/analysis-project"
+  ]
+}

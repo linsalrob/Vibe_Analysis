@@ -1,12 +1,11 @@
 cff-version: 1.2.0
-title: Agentic Data Analysis
+title: Vibe Analysis
 message: >-
-  If you use this software, please cite it using the
+  If you use this software or template, please cite it using the
   metadata from this file.
 type: software
 authors:
   - given-names: Robert
-    name-particle: Robert
     family-names: Edwards
     email: raedwards@gmail.com
     affiliation: Flinders University
@@ -16,14 +15,18 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.21833903
     description: Zenodo repository of release 0.1
-repository-code: 'https://github.com/linsalrob/AI_Data_Analysis'
+repository-code: 'https://github.com/linsalrob/Vibe_Analysis'
 abstract: >-
-  A template for AI-enabled agentic data analysis
+  A multi-agent template, operating framework, and reusable skill library for
+  AI-enabled scientific data analysis with Codex CLI, Claude Code, and
+  Antigravity.
 keywords:
+  - AI agents
+  - scientific data analysis
+  - reproducible research
   - metagenome
   - DNA sequencing
   - microbiome
   - bacteria
   - virus
 license: MIT
-
