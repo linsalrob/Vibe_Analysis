@@ -397,12 +397,12 @@ done
 # agents/hooks/post-merge, so a fresh checkout gets this on the first manual
 # build.sh run and every later `git pull` reinstalls itself automatically.
 
-git_dir=$(git rev-parse --git-dir 2>/dev/null || true)
-if [ -n "$git_dir" ]; then
+hook_path=$(git rev-parse --git-path hooks/post-merge 2>/dev/null || true)
+if [ -n "$hook_path" ]; then
     hook_target="$(pwd)/hooks/post-merge"
     hook_target_real="$(readlink -f "$hook_target")"
-    hook_path="$git_dir/hooks/post-merge"
     if [ ! -e "$hook_path" ] && [ ! -L "$hook_path" ]; then
+        mkdir -p "$(dirname "$hook_path")"
         ln -s "$hook_target" "$hook_path"
         echo "Linked git hook: $hook_path -> $hook_target"
     elif [ -L "$hook_path" ]; then
