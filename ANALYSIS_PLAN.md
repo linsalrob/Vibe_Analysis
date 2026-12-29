@@ -2,11 +2,11 @@
 
 ## Purpose
 
-This document translates `SCIENTIFIC_BRIEF.md` into an executable analysis plan for Codex.
+This document translates `SCIENTIFIC_BRIEF.md` into an executable analysis plan for the coding agent (Codex CLI, Claude Code, or Antigravity).
 
 The objective is to generate defensible scientific results about the diversity, persistence, genome structure, and broader distribution of phage-like phages. The plan deliberately prioritises interpretable biological outputs over software complexity.
 
-Codex should work through the phases in order, but it should pause at the defined decision gates when results indicate that assumptions, thresholds, or methods need revision.
+The agent should work through the phases in order, pausing at the defined decision gates when results indicate that assumptions, thresholds, or methods need revision.
 
 ---
 
@@ -24,8 +24,8 @@ Codex should work through the phases in order, but it should pause at the define
 4. **Do not treat one similarity score as proof of family membership.**
    Candidate relatives require multiple independent lines of evidence.
 
-5. **Preserve provenance.**
-   Every result must be traceable to the source sample, read set, contig, protein, model, database, and command.
+5. **Preserve provenance and sequence identity.**
+   Every result must be traceable to the source sample, read set, contig, normalised sequence content hash (never trusting FASTA headers alone), model, database, generator commit, and command. Run standalone downloaded FASTAs through `hashfasta` before analysis; do not solo-hash FASTAs paired with GFF/GTF files unless remapped together.
 
 6. **Avoid silent assumptions.**
    All thresholds and sample-name transformations must be recorded in configuration and reports.
@@ -56,13 +56,18 @@ results/coverage/
 results/stats/
 ```
 
-The linked read directories initially contained:
+The linked read directories in this worked example initially contained:
 
-```
-TODO: summarise the data here and replace this TODO
+```text
+inputs/MGI/no_human/            # 127 MGI paired-end metagenomes
+inputs/ONT_MinION/no_human/     # 61 ONT MinION metagenomes
+inputs/ONT_PromethION/no_human/ # 10 ONT PromethION metagenomes
+inputs/Metadata/                # cohort and longitudinal sample metadata
 ```
 
-Do not assume that counts or paths remain unchanged. Reinventory them at the start of the analysis. If essential files are missing please report them and stop.
+(Replace this summary with your own project's input inventory.)
+
+Do not assume that counts or paths remain unchanged. Reinventory them at the start of the analysis. If essential files are missing, report them and stop.
 
 
 
@@ -122,13 +127,14 @@ Do not move or rename existing data during the audit.
 
 For `phage.fasta`, record:
 
-- sequence identifier;
+- sequence identifier (retained as metadata);
+- normalised sequence content hash (SHA-256 of uppercased, whitespace-stripped sequence; run standalone downloaded FASTAs through `hashfasta` and record the `hashfasta` version);
 - number of records;
 - sequence length;
 - GC content;
 - ambiguous-base count;
 - whether the sequence appears circularised or contains terminal duplication;
-- checksum.
+- file checksum.
 
 Fail clearly if more than one record exists unless this is intentional and documented.
 
@@ -324,7 +330,7 @@ Do not conflate detection class with reconstruction suitability.
 ## Outputs
 
 ```text
-results/sample_qc/vijiphage_sample_evidence.tsv
+results/sample_qc/phage_sample_evidence.tsv
 results/sample_qc/reconstruction_priority.tsv
 results/sample_qc/per_base_coverage/
 results/sample_qc/coverage_plots/
@@ -1312,7 +1318,7 @@ shared_modules
 gene_content_similarity
 pooled_embedding_distance
 pst_distance
-best_vijiphage_lineage
+best_phage_lineage
 source_read_support
 candidate_class
 manual_review_status
@@ -1467,6 +1473,13 @@ The workflow should be:
 
 Snakemake, Nextflow, or a clear SLURM-oriented workflow is acceptable. Use the simplest system that remains maintainable.
 
+Operational and tool guidelines for HPC/Slurm runs:
+
+- Avoid the Java-based **BBTools** suite on shared or memory-constrained allocations; prefer `fastp`, `minimap2`/`bowtie2`/`bwa-mem2`, `seqkit`, and `KMC`/`Jellyfish`.
+- Submit complete Slurm arrays without arbitrary `%N` throttling unless a concrete external or filesystem bottleneck requires it; chain deterministic stages with `sbatch --parsable` + `--dependency=afterok`, and use `sbatch --wait` where agent inspection is the decision point.
+- Reconcile terminal scheduler jobs (including failed or cancelled ones) with `sacct` (state, exit code, elapsed time, allocated CPU/GPU/RAM, MaxRSS, and service units) and remember that scheduler success is not scientific success.
+- Use **Seaborn on top of Matplotlib** by default for Python figures, exporting both vector (PDF/SVG) and high-resolution PNG alongside their supporting data tables.
+
 ## Configuration
 
 Keep thresholds and paths in configuration, including:
@@ -1488,17 +1501,17 @@ memory
 gpu_resources
 ```
 
-## Logging
+## Logging and provenance
 
 Each task should record:
 
-- command;
-- start and end time;
-- exit status;
-- software versions;
-- input checksums;
-- output paths;
-- resource use where available.
+- command and generator Git commit;
+- start and end time (UTC);
+- exit status and scheduler job ID (when run on HPC);
+- software, model, and reference database versions;
+- input and output content hashes;
+- output paths and validation checks;
+- resource use and accounting (`sacct` MaxRSS, CPU/GPU time, SU) where available.
 
 ## Tests
 
@@ -1541,18 +1554,10 @@ Reports should link to tables and figures using relative paths.
 Maintain:
 
 ```text
-reports/VIIJIPHAGE_POPULATION_ATLAS.md
+reports/PHAGE_POPULATION_ATLAS.md
 ```
 
-Correct the filename to:
-
-```text
-reports/VIJIPHAGE_POPULATION_ATLAS.md
-```
-
-The accidental doubled `I` above is intentionally called out so it is not propagated.
-
-The master report should be updated after each phase and should synthesise results rather than duplicate all technical details.
+The master report should be updated after each phase and should synthesise results rather than duplicate all technical details. Consolidate durable settled knowledge and rejected hypotheses into `PROJECT.md` at milestone boundaries.
 
 ---
 
@@ -1582,7 +1587,7 @@ All figure-generating code must be reproducible and included in scripts or noteb
 
 # 21. Initial execution sprint
 
-Codex should begin with the following concrete sequence.
+The coding agent should begin with the following concrete sequence.
 
 ## Sprint 1A: audit
 
@@ -1615,7 +1620,7 @@ Do not begin PST implementation before Sprint 1C is complete unless a minimal en
 
 # 22. Stop conditions and escalation
 
-Codex should stop and report rather than silently continue when:
+The agent should stop and report rather than silently continue when:
 
 - sample identifiers cannot be matched reliably;
 - input files are missing or duplicated;
@@ -1658,7 +1663,7 @@ The analysis is complete when it has produced a defensible answer to the followi
 The final deliverables should include:
 
 ```text
-reports/VIJIPHAGE_POPULATION_ATLAS.md
+reports/PHAGE_POPULATION_ATLAS.md
 reports/METHODS.md
 results/genomes/
 results/atlas/
@@ -1667,12 +1672,12 @@ results/pst/
 results/benchmark/
 results/external_search/
 notebooks/
-figures/
+results/figures/
 ```
 
 ---
 
-# Final instruction to Codex
+# Final instruction to the coding agent
 
 Execute the analysis incrementally. At each decision gate, use the observed data to determine the next step.
 

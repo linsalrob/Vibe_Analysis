@@ -216,3 +216,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local agent continuity state and regenerable workspace intermediates
+.agent/
+work/
