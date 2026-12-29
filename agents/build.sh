@@ -42,34 +42,85 @@ HANDOFF_SKILLS="ask-chatgpt ask-claude"
 CLAUDE_CODEX_ONLY_SKILLS="ask-agy"
 echo "GitHub owner: $AGENT_GH_OWNER    handoff repo: ${AGENT_HANDOFF_REPO:-<unset: handoffs disabled>}    rule prefix: $AGENT_RULE_PREFIX"
 
-echo "Removing any leftover symlinks at install targets..."
-for l in ~/.codex/AGENTS.md ~/.claude/CLAUDE.md ~/.claude/AGENTS.md ~/.claude/skills ~/.gemini/config/rules/"${AGENT_RULE_PREFIX}"-*.md; do
-    if [ -L "$l" ]; then
-        rm -f "$l"
-        echo "  removed symlink: $l"
-    fi
-done
-for skill_dir in skills/*/; do
-    name=$(basename "$skill_dir")
-    for s in ~/.codex/skills/"$name" ~/.claude/skills/"$name" ~/.gemini/config/skills/"$name"; do
-        if [ -L "$s" ]; then
-            rm -f "$s"
-            echo "  removed symlink: $s"
-        fi
-    done
-done
-
+agents_dir="$(pwd)"
+agents_dir_real="$(readlink -f "$agents_dir")"
 manifest=~/.config/vibe-analysis-agents/installed.sha256
 mkdir -p "$(dirname "$manifest")"
 touch "$manifest"
 stamp=$(date +%Y%m%d-%H%M%S)
 
+is_own_symlink() {
+    local link="$1" raw resolved
+    [ -L "$link" ] || return 1
+    raw=$(readlink "$link")
+    resolved=$(readlink -f "$link" 2>/dev/null || true)
+    case "$raw" in
+        "$agents_dir"|"$agents_dir"/*) return 0 ;;
+    esac
+    case "$resolved" in
+        "$agents_dir_real"|"$agents_dir_real"/*) return 0 ;;
+    esac
+    return 1
+}
+
+# Handle a legacy symlink at ~/.claude/skills without disconnecting a
+# user-managed skills directory symlink.
+if [ -L ~/.claude/skills ]; then
+    if is_own_symlink ~/.claude/skills; then
+        rm -f ~/.claude/skills
+        echo "  replaced legacy repo symlink: ~/.claude/skills"
+    elif [ -d ~/.claude/skills ]; then
+        echo "NOTE: ~/.claude/skills is a user-managed symlink (-> $(readlink ~/.claude/skills)) — leaving it in place."
+    else
+        mv ~/.claude/skills ~/.claude/skills.bak."$stamp"
+        echo "  backed up dangling symlink ~/.claude/skills -> ~/.claude/skills.bak.$stamp (target: $(readlink ~/.claude/skills.bak."$stamp"))"
+    fi
+fi
+
+prepare_skill_dir() {
+    local dir="$1" backup
+    [ -L "$dir" ] || return 0
+    if is_own_symlink "$dir"; then
+        rm -f "$dir"
+        echo "  replaced legacy repo symlink: $dir"
+    else
+        backup="$dir.bak.$stamp"
+        mv "$dir" "$backup"
+        echo "  backed up symlink $dir -> $backup (target: $(readlink "$backup"))"
+        if [ -d "$backup" ]; then
+            mkdir -p "$dir"
+            cp -a "$backup"/. "$dir"/
+        fi
+    fi
+}
+
+remove_skill_dir_symlink() {
+    local dir="$1" backup
+    [ -L "$dir" ] || return 0
+    if is_own_symlink "$dir"; then
+        rm -f "$dir"
+        echo "  removed legacy repo symlink: $dir"
+    else
+        backup="$dir.bak.$stamp"
+        mv "$dir" "$backup"
+        echo "  backed up symlink $dir -> $backup (target: $(readlink "$backup"))"
+    fi
+}
+
 install_file() {
     local src="$1" dst="$2" cur recorded
     mkdir -p "$(dirname "$dst")"
-    # Back up an existing file unless it is identical to what we're about to
-    # install, or is exactly what this script installed last time.
-    if [ -f "$dst" ] && ! cmp -s "$src" "$dst"; then
+    if [ -L "$dst" ]; then
+        if is_own_symlink "$dst"; then
+            rm -f "$dst"
+            echo "  replaced legacy repo symlink: $dst"
+        else
+            mv "$dst" "$dst.bak.$stamp"
+            echo "  backed up symlink $dst -> $dst.bak.$stamp (target: $(readlink "$dst.bak.$stamp"))"
+        fi
+    elif [ -f "$dst" ] && ! cmp -s "$src" "$dst"; then
+        # Back up an existing file unless it is identical to what we're about to
+        # install, or is exactly what this script installed last time.
         cur=$(sha256sum "$dst" | cut -d' ' -f1)
         recorded=$(awk -F'\t' -v p="$dst" '$2 == p { print $1 }' "$manifest")
         if [ "$cur" != "$recorded" ]; then
@@ -91,14 +142,23 @@ install_file() {
 # what this script installed last time.
 remove_file() {
     local dst="$1" cur recorded
-    [ -f "$dst" ] || return 0
-    cur=$(sha256sum "$dst" | cut -d' ' -f1)
-    recorded=$(awk -F'\t' -v p="$dst" '$2 == p { print $1 }' "$manifest")
-    if [ "$cur" != "$recorded" ]; then
-        cp -p "$dst" "$dst.bak.$stamp"
-        echo "  backed up $dst -> $dst.bak.$stamp"
+    [ -L "$dst" ] || [ -f "$dst" ] || return 0
+    if [ -L "$dst" ]; then
+        if is_own_symlink "$dst"; then
+            rm -f "$dst"
+        else
+            mv "$dst" "$dst.bak.$stamp"
+            echo "  backed up symlink $dst -> $dst.bak.$stamp (target: $(readlink "$dst.bak.$stamp"))"
+        fi
+    else
+        cur=$(sha256sum "$dst" | cut -d' ' -f1)
+        recorded=$(awk -F'\t' -v p="$dst" '$2 == p { print $1 }' "$manifest")
+        if [ "$cur" != "$recorded" ]; then
+            cp -p "$dst" "$dst.bak.$stamp"
+            echo "  backed up $dst -> $dst.bak.$stamp"
+        fi
+        rm -f "$dst"
     fi
-    rm -f "$dst"
     rmdir "$(dirname "$dst")" 2>/dev/null || true
     awk -F'\t' -v p="$dst" '$2 != p' "$manifest" > "$manifest.tmp"
     mv "$manifest.tmp" "$manifest"
@@ -306,17 +366,28 @@ done < <(awk -F'\t' -v p="$agy_rules_prefix" 'index($2, p) == 1 { print $2 }' "$
 for skill_dir in skills/*/; do
     name=$(basename "$skill_dir")
     if [ -z "$AGENT_HANDOFF_REPO" ] && [[ " $HANDOFF_SKILLS " == *" $name "* ]]; then
-        remove_file ~/.codex/skills/"$name"/SKILL.md
-        remove_file ~/.claude/skills/"$name"/SKILL.md
-        remove_file ~/.gemini/config/skills/"$name"/SKILL.md
+        for s in ~/.codex/skills/"$name" ~/.claude/skills/"$name" ~/.gemini/config/skills/"$name"; do
+            if [ -L "$s" ]; then
+                remove_skill_dir_symlink "$s"
+            else
+                remove_file "$s/SKILL.md"
+            fi
+        done
         continue
     fi
     personalise "$skill_dir/SKILL.md" > "$tmp/$name.SKILL.md"
+    prepare_skill_dir ~/.codex/skills/"$name"
     install_file "$tmp/$name.SKILL.md" ~/.codex/skills/"$name"/SKILL.md
+    prepare_skill_dir ~/.claude/skills/"$name"
     install_file "$tmp/$name.SKILL.md" ~/.claude/skills/"$name"/SKILL.md
     if [[ " $CLAUDE_CODEX_ONLY_SKILLS " == *" $name "* ]]; then
-        remove_file ~/.gemini/config/skills/"$name"/SKILL.md
+        if [ -L ~/.gemini/config/skills/"$name" ]; then
+            remove_skill_dir_symlink ~/.gemini/config/skills/"$name"
+        else
+            remove_file ~/.gemini/config/skills/"$name"/SKILL.md
+        fi
     else
+        prepare_skill_dir ~/.gemini/config/skills/"$name"
         install_file "$tmp/$name.SKILL.md" ~/.gemini/config/skills/"$name"/SKILL.md
     fi
 done
@@ -329,10 +400,20 @@ done
 git_dir=$(git rev-parse --git-dir 2>/dev/null || true)
 if [ -n "$git_dir" ]; then
     hook_target="$(pwd)/hooks/post-merge"
+    hook_target_real="$(readlink -f "$hook_target")"
     hook_path="$git_dir/hooks/post-merge"
-    if [ ! -e "$hook_path" ] || [ -L "$hook_path" ]; then
-        ln -sf "$hook_target" "$hook_path"
+    if [ ! -e "$hook_path" ] && [ ! -L "$hook_path" ]; then
+        ln -s "$hook_target" "$hook_path"
         echo "Linked git hook: $hook_path -> $hook_target"
+    elif [ -L "$hook_path" ]; then
+        existing_target=$(readlink "$hook_path")
+        existing_real=$(readlink -f "$hook_path" 2>/dev/null || true)
+        if [ "$existing_target" = "$hook_target" ] || [ "$existing_real" = "$hook_target_real" ]; then
+            ln -sf "$hook_target" "$hook_path"
+            echo "Linked git hook: $hook_path -> $hook_target"
+        else
+            echo "NOTE: $hook_path is a symlink to $existing_target (not this installer's hook) — leaving it alone."
+        fi
     else
         echo "NOTE: $hook_path exists and isn't a symlink this script manages — leaving it alone."
     fi
