@@ -4,6 +4,8 @@ message: >-
   If you use this software or template, please cite it using the
   metadata from this file.
 type: software
+version: v0.2
+date-released: '2026-12-29'
 authors:
   - given-names: Robert
     family-names: Edwards
@@ -14,7 +16,13 @@ doi: 10.5281/zenodo.21833903
 identifiers:
   - type: doi
     value: 10.5281/zenodo.21833903
-    description: Zenodo repository of release 0.1
+    description: Concept DOI representing all versions of Vibe Analysis on Zenodo
+  - type: doi
+    value: 10.5281/zenodo.25770843
+    description: Zenodo archive of release v0.2
+  - type: doi
+    value: 10.5281/zenodo.21833904
+    description: Zenodo archive of release v0.1
 repository-code: 'https://github.com/linsalrob/Vibe_Analysis'
 abstract: >-
   A multi-agent template, operating framework, and reusable skill library for

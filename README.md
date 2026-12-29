@@ -1,5 +1,7 @@
 # Vibe Analysis
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21833903.svg)](https://doi.org/10.5281/zenodo.21833903)
+
 This repository is a template and multi-agent harness for using AI coding agents (**Codex CLI**, **Claude Code**, and **Antigravity / `agy`**) as scientific collaborators rather than only code generators. It provides:
 
 1. **A scientific analysis workspace template** (at the repository root): a scientific brief, an evidence-driven analysis plan, durable project memory, provenance rules, and multi-agent consultation policy.
